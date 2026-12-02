@@ -1,10 +1,33 @@
 import { ValidationError } from "./errors.js";
 
 export class Product {
-  // TODO 1: private #price
-  // TODO 2: constructor(sku, name, price)
-  //         SKU format "BK-101" (/^[A-Z]{2}-\d{3}$/) else ValidationError
-  // TODO 3: getter and setter for price: a number > 0 else ValidationError
-  // TODO 4: toJSON() -> { sku, name, price }
-  // TODO 5: toString() -> "Eloquent JavaScript (32.50 EUR)"
+  #price;
+
+  constructor(sku, name, price) {
+    if (typeof sku !== "string" || !/^[A-Z]{2}-\d{3}$/.test(sku)) {
+      throw new ValidationError(`Invalid SKU: ${sku}`);
+    }
+    this.sku = sku;
+    this.name = name;
+    this.price = price; // goes through the setter below
+  }
+
+  get price() {
+    return this.#price;
+  }
+
+  set price(value) {
+    if (typeof value !== "number" || !(value > 0)) {
+      throw new ValidationError(`Invalid price: ${value}`);
+    }
+    this.#price = value;
+  }
+
+  toJSON() {
+    return { sku: this.sku, name: this.name, price: this.price };
+  }
+
+  toString() {
+    return `${this.name} (${this.price.toFixed(2)} EUR)`;
+  }
 }

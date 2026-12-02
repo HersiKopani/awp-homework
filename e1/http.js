@@ -1,16 +1,34 @@
-// E1 (Lecture 1): parse a raw HTTP response
-// raw = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{...}"
-
-export function parseResponse(raw) {
-  // TODO 1: split head and body at the first "\r\n\r\n"
-  // TODO 2: status line -> version, status (a number), statusText
-  // TODO 3: headers -> object with lower-case names, trimmed values
-  //         (split each line at the FIRST ":" only)
-  // TODO 4: JSON.parse the body when content-type is application/json
-  // return { version, status, statusText, headers, body };
+export function category(status) {
+  if (status < 200) return "Informational";
+  if (status < 300) return "Success";
+  if (status < 400) return "Redirection";
+  if (status < 500) return "Client error";
+  return "Server error";
 }
 
-export function category(status) {
-  // TODO: "Informational" | "Success" | "Redirection"
-  //       | "Client error" | "Server error"
+export function parseResponse(raw) {
+  const split = raw.indexOf("\r\n\r\n");
+  const head = raw.slice(0, split);
+  let body = raw.slice(split + 4);
+
+  const [statusLine, ...headerLines] = head.split("\r\n");
+  const [version, code, ...rest] = statusLine.split(" ");
+
+  const headers = {};
+  for (const line of headerLines) {
+    const i = line.indexOf(":"); // first colon only
+    headers[line.slice(0, i).toLowerCase()] = line.slice(i + 1).trim();
+  }
+
+  if (headers["content-type"]?.includes("application/json")) {
+    body = JSON.parse(body);
+  }
+
+  return {
+    version,
+    status: Number(code),
+    statusText: rest.join(" "), // "Moved Permanently" has spaces
+    headers,
+    body,
+  };
 }

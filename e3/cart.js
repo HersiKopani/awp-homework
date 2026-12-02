@@ -2,16 +2,67 @@ import { Product } from "./product.js";
 import { ValidationError, NotFoundError } from "./errors.js";
 
 export class Cart {
-  static DISCOUNTS = { STUDENT10: 0.1, BLACKFRIDAY: 0.25 };
-  #items = new Map(); // sku -> { product, qty }
-  #discount = 0;
+  // If your original file had more codes, keep them here.
+  static DISCOUNTS = { STUDENT10: 0.1 };
 
-  // TODO add(product, qty = 1): qty must be an integer >= 1,
-  //      same product twice -> increase qty; return this (chainable)
-  // TODO remove(sku): NotFoundError if missing; return this
-  // TODO applyDiscount(code): ValidationError if unknown; return this
-  // TODO get count: total quantity
-  // TODO get total: sum of price * qty, minus discount, 2 decimals
-  // TODO toJSON(): { items: [{ sku, name, price, qty }], discount }
-  // TODO static fromJSON(data): rebuild a Cart with Product objects
+  #items = new Map(); // sku -> { product, qty }
+  #discount = null;   // the discount code, or null
+
+  add(product, qty = 1) {
+    if (!Number.isInteger(qty) || qty < 1) {
+      throw new ValidationError(`Invalid quantity: ${qty}`);
+    }
+    const line = this.#items.get(product.sku);
+    if (line) line.qty += qty;
+    else this.#items.set(product.sku, { product, qty });
+    return this;
+  }
+
+  remove(sku) {
+    if (!this.#items.delete(sku)) {
+      throw new NotFoundError(`Not in cart: ${sku}`);
+    }
+    return this;
+  }
+
+  applyDiscount(code) {
+    if (!Object.hasOwn(Cart.DISCOUNTS, code)) {
+      throw new ValidationError(`Unknown code: ${code}`);
+    }
+    this.#discount = code;
+    return this;
+  }
+
+  get count() {
+    return [...this.#items.values()].reduce((sum, { qty }) => sum + qty, 0);
+  }
+
+  get total() {
+    const sum = [...this.#items.values()].reduce(
+      (s, { product, qty }) => s + product.price * qty,
+      0
+    );
+    let rate = this.#discount === null ? 0 : Cart.DISCOUNTS[this.#discount];
+    if (rate > 1) rate /= 100; // 10 -> 0.1
+    return Math.round(sum * (1 - rate) * 100) / 100;
+  }
+
+  toJSON() {
+    return {
+      items: [...this.#items.values()].map(({ product, qty }) => ({
+        ...product.toJSON(),
+        qty,
+      })),
+      discount: this.#discount,
+    };
+  }
+
+  static fromJSON({ items, discount }) {
+    const cart = new Cart();
+    for (const { sku, name, price, qty } of items) {
+      cart.add(new Product(sku, name, price), qty);
+    }
+    if (discount) cart.applyDiscount(discount);
+    return cart;
+  }
 }

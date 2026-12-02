@@ -1,23 +1,38 @@
-// E2 (Lecture 2): array methods, destructuring, closures. No for loops!
+const round2 = (n) => Number(n.toFixed(2));
 
-export const averageBy = (records, key) => {
-  // TODO: { AWP: 8.33, DB: 7.33, SE: 8.5 } for key "course"
-  //       use reduce, round to 2 decimals
-};
+export function averageBy(records, key) {
+  const groups = records.reduce((acc, r) => {
+    const g = (acc[r[key]] ??= { sum: 0, count: 0 });
+    g.sum += r.grade;
+    g.count++;
+    return acc;
+  }, {});
+  return Object.fromEntries(
+    Object.entries(groups).map(([k, { sum, count }]) => [k, round2(sum / count)])
+  );
+}
 
-export const topN = (records, n = 3) => {
-  // TODO: [ 'Era Leka (9.67)', 'Ana Hoxha (8.5)' ] for n = 2
-  //       reuse averageBy, then toSorted + slice + map
-};
+export function topN(records, n = 3) {
+  return Object.entries(averageBy(records, "student"))
+    .toSorted(([, a], [, b]) => b - a)
+    .slice(0, n)
+    .map(([name, avg]) => `${name} (${avg})`);
+}
 
-export const coursesOf = (records, student) => {
-  // TODO: unique course names of one student, sorted (use a Set)
-};
+export function coursesOf(records, student) {
+  const courses = new Set(
+    records.filter((r) => r.student === student).map((r) => r.course)
+  );
+  return [...courses].toSorted();
+}
 
-export const failing = (records, { min = 5 } = {}) => {
-  // TODO: [ 'Dea Muka - DB' ]  grade <= min, destructure in the callbacks
-};
+export function failing(records, { min = 5 } = {}) {
+  return records
+    .filter(({ grade }) => grade <= min)
+    .map(({ student, course }) => `${student} - ${course}`);
+}
 
 export function makeIdGenerator(prefix, start = 1) {
-  // TODO: return a function: "ORD-001", "ORD-002", ...
+  let n = start;
+  return () => `${prefix}-${String(n++).padStart(3, "0")}`;
 }

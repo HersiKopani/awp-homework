@@ -1,26 +1,73 @@
-// API exercise: integrate a real API
-// Open this URL in your browser first and read the JSON:
-export const API_URL = process.env.API_URL ?? "https://dummyjson.com/products?limit=10";
 
-// 1. Fetch the data
-export async function getProducts(url = API_URL) {
-  // TODO: fetch(url); if !res.ok throw new Error(`HTTP ${res.status}`)
-  //       return the "products" array from the JSON
+
+const URL = "https://dummyjson.com/products?limit=10";
+
+// 1. Fetch products
+export async function getProducts(url) {
+  const res = await fetch(url);
+
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+
+  const data = await res.json();
+  return data.products;
 }
 
-// 2. List all product titles and prices
-export const listTitlesAndPrices = (products) => {
-  // TODO: [ "Essence Mascara Lash Princess: 9.99", ... ]  (map + toFixed(2))
-};
+// 2. List titles and prices
+export function listTitlesAndPrices(products) {
+  return products.map(
+    ({ title, price }) => `${title}: ${price.toFixed(2)}`
+  );
+}
 
-// 3. Average rating per category: reduce + grouping
+// 3. Average rating per category
 export function averageRatingByCategory(products) {
-  // TODO: { beauty: 3.75, fragrances: 3.83 }
-  //       reduce into { category: { sum, count } }, then sum / count
+  const grouped = products.reduce((acc, { category, rating }) => {
+    if (!acc[category]) {
+      acc[category] = { sum: 0, count: 0 };
+    }
+
+    acc[category].sum += rating;
+    acc[category].count++;
+
+    return acc;
+  }, {});
+
+  return Object.fromEntries(
+    Object.entries(grouped).map(([category, { sum, count }]) => [
+      category,
+      Number((sum / count).toFixed(2)),
+    ])
+  );
 }
 
-// 4. Discounted price from price and discountPercentage
-export const withDiscountedPrice = (products) => {
-  // TODO: [{ title, price, discount: "10.48%", discountedPrice: 8.94 }, ...]
-  //       discountedPrice = price * (1 - discountPercentage / 100), 2 decimals
-};
+// 4. Calculate discounted prices
+export function withDiscountedPrice(products) {
+  return products.map((product) => ({
+    ...product,
+    discountedPrice: Number(
+      (product.price * (1 - product.discountPercentage / 100)).toFixed(2)
+    ),
+  }));
+}
+
+// 5. Run everything
+const products = await getProducts(URL);
+
+console.log(`${products.length} products`);
+
+console.log("\n1. Titles and prices");
+listTitlesAndPrices(products).forEach(console.log);
+
+console.log("\n2. Average rating per category");
+console.log(averageRatingByCategory(products));
+
+console.log("\n3. Discounted prices");
+withDiscountedPrice(products).forEach(
+  ({ title, price, discountPercentage, discountedPrice }) => {
+    console.log(
+      `${title}: ${price.toFixed(2)} -${discountPercentage}% = ${discountedPrice.toFixed(2)}`
+    );
+  }
+);

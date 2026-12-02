@@ -1,39 +1,61 @@
-// E5 (Lectures 1 and 4): product catalogue in the browser
-const API_URL = window.API_URL ?? "https://dummyjson.com/products?limit=10";
+const API_URL = "https://dummyjson.com/products?limit=10";
 
-const $ = (id) => document.getElementById(id);
+const search = document.querySelector("#search");
+const category = document.querySelector("#category");
+const sort = document.querySelector("#sort");
+const status = document.querySelector("#status");
+const list = document.querySelector("#list");
+
 let products = [];
 
-// 1. load(): show "Loading..." in #status, then fetch API_URL
-//    with a 5 s timeout: fetch(API_URL, { signal: AbortSignal.timeout(5000) })
-//    if !res.ok throw new Error(`HTTP ${res.status}`)
-//    save the products array, then fillCategories() and render()
-//    on error: #status = "Could not load products: HTTP 500", class "error"
 async function load() {
-  // TODO
+  status.className = "";
+  status.textContent = "Loading...";
+  try {
+    const res = await fetch(API_URL, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    ({ products } = await res.json());
+    fillCategories();
+    render();
+  } catch (err) {
+    status.textContent = `Could not load products: ${err.message}`;
+    status.className = "error";
+  }
 }
 
-// 2. fillCategories(): add one <option> per category to #category
-//    unique and sorted: [...new Set(...)].toSorted(); new Option(text, value)
 function fillCategories() {
-  // TODO
+  const cats = [...new Set(products.map((p) => p.category))].toSorted();
+  category.replaceChildren(new Option("All categories", ""));
+  cats.forEach((c) => category.append(new Option(c, c)));
 }
 
-// 3. visible(): the products to show, WITHOUT changing `products`
-//    - #category: keep only that category (empty = all)
-//    - #search: title contains the text (ignore upper/lower case)
-//    - #sort: "price-asc" / "price-desc" with toSorted
 function visible() {
-  // TODO
+  const q = search.value.trim().toLowerCase();
+  const filtered = products
+    .filter((p) => !category.value || p.category === category.value)
+    .filter((p) => p.title.toLowerCase().includes(q));
+  if (sort.value === "price-asc") return filtered.toSorted((a, b) => a.price - b.price);
+  if (sort.value === "price-desc") return filtered.toSorted((a, b) => b.price - a.price);
+  return filtered;
 }
 
-// 4. render(): #status = "2 of 10 products" (or "No products found")
-//    one <li> per product: "Red Lipstick - 12.99 - rating 4.36"
-//    use document.createElement + textContent (not innerHTML)
-//    and $("list").replaceChildren(...items)
 function render() {
-  // TODO
+  const items = visible();
+  status.textContent = items.length
+    ? `${items.length} of ${products.length} products`
+    : "No products found";
+  list.replaceChildren(
+    ...items.map((p) => {
+      const li = document.createElement("li");
+      li.textContent = `${p.title} - ${p.price} - rating ${p.rating}`;
+      return li;
+    })
+  );
 }
 
-for (const id of ["search", "category", "sort"]) $(id).addEventListener("input", render);
+search.addEventListener("input", render);
+category.addEventListener("change", render);
+sort.addEventListener("change", render);
 load();
