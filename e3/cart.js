@@ -6,12 +6,56 @@ export class Cart {
   #items = new Map(); // sku -> { product, qty }
   #discount = 0;
 
-  // TODO add(product, qty = 1): qty must be an integer >= 1,
-  //      same product twice -> increase qty; return this (chainable)
-  // TODO remove(sku): NotFoundError if missing; return this
-  // TODO applyDiscount(code): ValidationError if unknown; return this
-  // TODO get count: total quantity
-  // TODO get total: sum of price * qty, minus discount, 2 decimals
-  // TODO toJSON(): { items: [{ sku, name, price, qty }], discount }
-  // TODO static fromJSON(data): rebuild a Cart with Product objects
+  add(product, qty = 1) {
+    if (!Number.isInteger(qty) || qty < 1) {
+      throw new ValidationError(`Invalid quantity: ${qty}`);
+    }
+
+    const item = this.#items.get(product.sku);
+    if (item) {
+      item.qty += qty;
+    } else {
+      this.#items.set(product.sku, { product, qty });
+    }
+    return this;
+  }
+
+  remove(sku) {
+    if (!this.#items.delete(sku)) throw new NotFoundError(`Not in cart: ${sku}`);
+    return this;
+  }
+
+  applyDiscount(code) {
+    if (!Object.hasOwn(Cart.DISCOUNTS, code)) {
+      throw new ValidationError(`Unknown code: ${code}`);
+    }
+    this.#discount = Cart.DISCOUNTS[code];
+    return this;
+  }
+
+  get count() {
+    let count = 0;
+    for (const { qty } of this.#items.values()) count += qty;
+    return count;
+  }
+
+  get total() {
+    let subtotal = 0;
+    for (const { product, qty } of this.#items.values()) subtotal += product.price * qty;
+    return Number((subtotal * (1 - this.#discount)).toFixed(2));
+  }
+
+  toJSON() {
+    const items = [...this.#items.values()].map(({ product, qty }) => ({ ...product.toJSON(), qty }));
+    return { items, discount: this.#discount };
+  }
+
+  static fromJSON({ items, discount }) {
+    const cart = new Cart();
+    for (const { sku, name, price, qty } of items) {
+      cart.add(new Product(sku, name, price), qty);
+    }
+    cart.#discount = discount;
+    return cart;
+  }
 }
