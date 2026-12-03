@@ -10,13 +10,31 @@ let products = [];
 //    save the products array, then fillCategories() and render()
 //    on error: #status = "Could not load products: HTTP 500", class "error"
 async function load() {
-  // TODO
+  const status = $("status");
+  status.className = "";
+  status.textContent = "Loading...";
+
+  try {
+    const res = await fetch(API_URL, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    products = data.products;
+    fillCategories();
+    render();
+  } catch (err) {
+    status.textContent = `Could not load products: ${err.message}`;
+    status.className = "error";
+  }
 }
 
 // 2. fillCategories(): add one <option> per category to #category
 //    unique and sorted: [...new Set(...)].toSorted(); new Option(text, value)
 function fillCategories() {
-  // TODO
+  const categories = [...new Set(products.map((p) => p.category))].toSorted();
+  const select = $("category");
+  for (const cat of categories) {
+    select.add(new Option(cat, cat));
+  }
 }
 
 // 3. visible(): the products to show, WITHOUT changing `products`
@@ -24,7 +42,23 @@ function fillCategories() {
 //    - #search: title contains the text (ignore upper/lower case)
 //    - #sort: "price-asc" / "price-desc" with toSorted
 function visible() {
-  // TODO
+  const category = $("category").value;
+  const query = $("search").value.trim().toLowerCase();
+  const sort = $("sort").value;
+
+  let list = products.filter(
+    (p) =>
+      (!category || p.category === category) &&
+      (!query || p.title.toLowerCase().includes(query))
+  );
+
+  if (sort === "price-asc") {
+    list = list.toSorted((a, b) => a.price - b.price);
+  } else if (sort === "price-desc") {
+    list = list.toSorted((a, b) => b.price - a.price);
+  }
+
+  return list;
 }
 
 // 4. render(): #status = "2 of 10 products" (or "No products found")
@@ -32,7 +66,21 @@ function visible() {
 //    use document.createElement + textContent (not innerHTML)
 //    and $("list").replaceChildren(...items)
 function render() {
-  // TODO
+  const shown = visible();
+  const status = $("status");
+  status.className = "";
+  status.textContent =
+    shown.length === 0
+      ? "No products found"
+      : `${shown.length} of ${products.length} products`;
+
+  const items = shown.map((p) => {
+    const li = document.createElement("li");
+    li.textContent = `${p.title} - ${p.price} - rating ${p.rating}`;
+    return li;
+  });
+
+  $("list").replaceChildren(...items);
 }
 
 for (const id of ["search", "category", "sort"]) $(id).addEventListener("input", render);
